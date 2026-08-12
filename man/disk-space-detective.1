@@ -1,0 +1,203 @@
+.TH DISK-SPACE-DETECTIVE 1 "2026-08-12" "disk-space-detective 1.0.0" "User Commands"
+.SH NAME
+disk-space-detective \- investigate disk space usage on Linux, read-only
+.SH SYNOPSIS
+.B disk-space-detective
+.I command
+.RI [ PATH ]
+.RI [ options ]
+.SH DESCRIPTION
+.B disk-space-detective
+is a read-only command-line utility that investigates disk-space usage
+on Linux systems in more depth than
+.BR du (1).
+It walks a directory tree, correctly handles filesystem mount
+boundaries, symbolic links, hardlinks, and sparse files, detects
+common space-wasters (package caches, logs, trash, browser caches,
+container storage, old kernels, and more), finds files that have been
+deleted but are still held open by a running process, and produces
+conservative, human-actionable cleanup recommendations.
+.PP
+.B disk-space-detective never deletes, moves, renames, or modifies any
+file or directory, and never changes permissions, ownership, or the
+state of any process or service.
+It only reads filesystem metadata and
+.BR proc (5)
+information. All recommendations it prints are suggestions for the
+user to act on manually; the tool itself performs no cleanup action of
+any kind.
+.SH COMMANDS
+.TP
+.BI analyze " [PATH]"
+Print a concise filesystem usage overview, including total/used/
+available space, the largest directories, detected space-waster
+categories, and any permission errors. Defaults to
+.I PATH
+of
+.BR / .
+.TP
+.BI largest " [PATH]"
+Print the largest directories under
+.IR PATH .
+Does not run category detection, so it is faster than
+.B analyze
+or
+.B report
+and does not incur permission errors unrelated to
+.IR PATH .
+.TP
+.BI files " [PATH]"
+Print unusually large individual files under
+.IR PATH ,
+honoring
+.BR \-\-min\-size .
+.TP
+.BI report " [PATH]"
+Print the full report: filesystem info, largest directories, largest
+files, mount boundaries, detected categories, deleted-but-open files,
+and recommendations. This is the most complete and slowest command.
+.TP
+.B version
+Print the version string and exit.
+.TP
+.BR \-\-help ", " \-h
+Print usage information and exit.
+.SH OPTIONS
+.TP
+.BI \-\-depth " N"
+Number of directory levels to report (default: 1 for
+.B analyze
+and
+.BR largest ", 2 for " report ).
+.TP
+.BI \-\-min\-size " SIZE"
+Minimum file size to report for the
+.B files
+command, e.g.
+.IR 500M ", " 1G ", " 2GiB
+(default: 100M).
+.TP
+.B \-\-cross\-filesystem
+Traverse into mounted filesystems found under
+.I PATH
+instead of stopping at their boundaries. Off by default; every
+boundary that is not crossed is still reported explicitly, never
+silently skipped.
+.TP
+.B \-\-follow\-symlinks
+Follow symbolic links to directories during traversal. Off by
+default: a symlink's own small inode footprint is counted, but its
+target is never traversed or double-counted. When enabled, a
+cycle guard prevents infinite recursion if symlinks form a loop.
+.TP
+.BI \-\-format " FORMAT"
+Output format:
+.BR text " (default), " json ", or " markdown .
+.TP
+.BI \-\-output " FILE"
+Write output to
+.I FILE
+instead of standard output.
+.TP
+.BR \-\-verbose ", " \-v
+Include additional detail. In particular, the original path of a
+deleted-but-open file is redacted (omitted in text/markdown, reported
+as JSON
+.B null
+in JSON output) unless this flag is passed, since a filename may
+contain sensitive information.
+.TP
+.BR \-\-quiet ", " \-q
+Suppress the banner and header lines in text output.
+.TP
+.B \-\-no\-color
+Disable ANSI color codes in text output. Color is automatically
+disabled whenever standard output is not attached to a terminal, so
+this flag is mainly useful for forcing monochrome output on a
+terminal that does support color.
+.TP
+.B \-\-version
+Print the version string and exit. Equivalent to the
+.B version
+command.
+.SH EXIT STATUS
+.TP
+.B 0
+Success. The requested path (and, for
+.B analyze " / " report ,
+all category-detection probes) was fully readable.
+.TP
+.B 1
+Runtime error: the requested path does not exist, is not a directory,
+or another unrecoverable I/O error occurred before analysis could
+begin.
+.TP
+.B 2
+Usage error: invalid, missing, or conflicting command-line arguments.
+.TP
+.B 3
+Success, but with partial results: one or more directories or files
+could not be read due to permission restrictions. The reported totals
+are therefore a lower bound. See the
+.B permission_errors
+list in the output for exactly what was skipped.
+.SH EXAMPLES
+Show a quick overview of the whole system:
+.RS
+.B disk-space-detective analyze
+.RE
+.PP
+Show the two largest levels of directories under \fI/var\fR:
+.RS
+.B disk-space-detective largest /var \-\-depth 2
+.RE
+.PP
+Find files over 1 GiB under the home directory:
+.RS
+.B disk-space-detective files /home \-\-min\-size 1G
+.RE
+.PP
+Write a full JSON report to a file, for later processing:
+.RS
+.B disk-space-detective report / \-\-format json \-\-output report.json
+.RE
+.PP
+Include a mounted external drive in the scan, instead of stopping at its boundary:
+.RS
+.B disk-space-detective analyze /mnt/data \-\-cross\-filesystem
+.RE
+.SH SAFETY
+.B disk-space-detective
+is strictly read-only. It never invokes an external command (no
+.BR system (3)
+or
+.BR popen (3)
+calls anywhere in the codebase), never deletes or modifies a file,
+directory, or its permissions, and never starts, stops, or restarts a
+service. All cleanup suggestions it prints are for the user to
+evaluate and run manually; running
+.B disk-space-detective
+itself, with any combination of flags, cannot change anything on
+disk.
+.SH LIMITATIONS
+Mount-boundary and hardlink detection rely on
+.B st_dev
+/
+.B st_ino
+comparisons and therefore require a POSIX-compliant filesystem;
+behavior on unusual or virtual filesystems that do not populate these
+fields meaningfully is best-effort. Deleted-but-open file detection
+requires
+.B /proc
+to be mounted and readable, and is limited to processes the invoking
+user has permission to inspect (this limitation is reported, not
+hidden). Category detection uses a fixed table of well-known paths and
+will not detect space-wasters in nonstandard locations.
+.SH SEE ALSO
+.BR du (1),
+.BR df (1),
+.BR ncdu (1),
+.BR proc (5),
+.BR mount (8)
+.SH AUTHORS
+See the project's README.md and CHANGELOG.md for details.

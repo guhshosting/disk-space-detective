@@ -1,0 +1,7 @@
+disk-space-detective (1.0.0-1) unstable; urgency=low
+
+  * Initial release. See /usr/share/doc/disk-space-detective/CHANGELOG.md
+    (installed from the project's top-level CHANGELOG.md) for the full
+    list of features.
+
+ -- disk-space-detective contributors <noreply@example.invalid>  Wed, 12 Aug 2026 05:00:00 -0700

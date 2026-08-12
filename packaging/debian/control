@@ -1,0 +1,25 @@
+Source: disk-space-detective
+Section: utils
+Priority: optional
+Maintainer: disk-space-detective contributors <noreply@example.invalid>
+Build-Depends: debhelper-compat (= 13), cmake (>= 3.16), g++ (>= 10), pkg-config
+Standards-Version: 4.6.2
+Homepage: https://github.com/example/disk-space-detective
+Rules-Requires-Root: no
+
+Package: disk-space-detective
+Architecture: linux-any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: read-only Linux disk-space usage investigator
+ disk-space-detective is a command-line utility that investigates
+ disk-space usage on Linux systems in more depth than du(1). It walks
+ directory trees, correctly handles filesystem mount boundaries,
+ symbolic links, hardlinks, and sparse files, detects common
+ space-wasters (package caches, logs, trash, browser caches,
+ container storage, old kernels, and more), finds files that have
+ been deleted but are still held open by a running process, and
+ produces conservative, human-actionable cleanup recommendations.
+ .
+ The tool is strictly read-only: it never deletes, moves, or modifies
+ any file, and never changes permissions or the state of any process
+ or service. It ships no daemon and installs no systemd unit.

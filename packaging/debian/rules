@@ -1,0 +1,24 @@
+#!/usr/bin/make -f
+# Build disk-space-detective using debhelper's CMake buildsystem support.
+# No daemon, no systemd unit — this rules file only builds and installs
+# the binary and man page (via CMakeLists.txt's own `install()` rules).
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@ --buildsystem=cmake
+
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DCMAKE_BUILD_TYPE=RelWithDebInfo \
+		-DDSD_BUILD_TESTS=OFF
+
+# The upstream test suite requires unprivileged user/mount namespaces and
+# a real filesystem; it is not run as part of the package build (it is
+# run separately in CI / by developers via `ctest`). Disabling
+# DSD_BUILD_TESTS above also avoids adding a test-only build dependency
+# footprint to the binary package.
+override_dh_auto_test:
+
+override_dh_installchangelogs:
+	dh_installchangelogs CHANGELOG.md
